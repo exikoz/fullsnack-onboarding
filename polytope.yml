@@ -1,0 +1,10 @@
+include:
+  - repo: gh:bluetext-io/bluetext
+  - modules/temporal
+  - modules/postgres
+tools:
+  default:
+    run:
+      - tool: "temporal"
+      - tool: "temporal-ui"
+      - tool: "postgres"
