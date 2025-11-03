@@ -14,6 +14,7 @@ from activities import (
     perform_credit_check,
     setup_supplier_account,
     send_welcome_email,
+    ai_review_and_score,
 )
 
 # Configure logging
@@ -47,6 +48,7 @@ async def main():
                 perform_credit_check,
                 setup_supplier_account,
                 send_welcome_email,
+                ai_review_and_score,
             ],
         )
 
