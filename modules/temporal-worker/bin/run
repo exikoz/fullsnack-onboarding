@@ -1,0 +1,53 @@
+#!/bin/sh
+
+. "$(dirname "$0")/init"
+
+CMD="uv run --active app"
+
+if [ -f /etc/os-release ]; then
+  DISTRO=$(cat /etc/os-release | grep '^NAME' | sed 's/.*"\([^ "]*\)[ "].*/\1/')
+
+  if [ "$DISTRO" = "Alpine Linux" ]; then
+    # Alpine Linux handles the architecture automatically via apk
+    apk add -q --no-progress --no-cache watchexec
+  
+  elif [ "$DISTRO" = "Ubuntu" ] || [ "$DISTRO" = "Debian" ]; then
+    # --- ARCHITECTURE AWARE INSTALLATION FIX ---
+    # 1. Determine the system architecture
+    ARCH=$(uname -m)
+
+    # 2. Select the correct watchexec package name based on architecture
+    WATCEXEC_ARCH=""
+    if [ "$ARCH" = "x86_64" ]; then
+      # This is the AMD64 architecture, which you are likely using.
+      WATCEXEC_ARCH="x86_64"
+    elif [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
+      # This is the original ARM64 architecture, used for devices like Raspberry Pi.
+      WATCEXEC_ARCH="aarch64"
+    else
+      echo "Warning: Unsupported architecture ($ARCH) for Debian/Ubuntu watchexec download. Attempting default..."
+      # If architecture is unknown, fall back to the original hardcoded one (which will likely fail).
+      WATCEXEC_ARCH="aarch64"
+    fi
+
+    # 3. Install necessary tool and download the correct package
+    apt-get update -qq
+    apt-get install -qq -y wget dpkg
+
+    # Construct the download URL using the determined architecture
+    # Note: We keep the version v2.3.2 as per the original script
+    DOWNLOAD_URL="https://github.com/watchexec/watchexec/releases/download/v2.3.2/watchexec-2.3.2-${WATCEXEC_ARCH}-unknown-linux-musl.deb"
+
+    echo "Downloading watchexec for architecture: $WATCEXEC_ARCH from $DOWNLOAD_URL"
+    wget -q "$DOWNLOAD_URL" -O /tmp/watchexec.deb
+
+    # 4. Install and clean up
+    dpkg -i /tmp/watchexec.deb
+    rm /tmp/watchexec.deb
+    # --- END FIX ---
+  fi
+
+  exec watchexec --watch pyproject.toml --restart --shell=none -- $CMD
+else
+  exec $CMD
+fi
