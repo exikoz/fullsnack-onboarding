@@ -3,6 +3,7 @@ Supplier Onboarding Workflow Definition
 """
 from datetime import timedelta
 from temporalio import workflow
+from typing import Dict, Any
 
 with workflow.unsafe.imports_passed_through():
     from activities import (
@@ -12,6 +13,7 @@ with workflow.unsafe.imports_passed_through():
         setup_supplier_account,
         send_welcome_email,
         ai_review_and_score
+        # B5 activity will be added here next
     )
 
 
@@ -20,19 +22,36 @@ class SupplierOnboardingWorkflow:
     """
     Workflow for onboarding new suppliers through compliance checks
     """
+    
+    def __init__(self):
+        # B4: Initialize attributes for HIL contracts
+        self._review_status: Dict[str, Any] = {}
+        self._approved: bool = False
+
+    # B4: Query Handler - Read Contract
+    @workflow.query
+    def get_review_status(self) -> Dict[str, Any]:
+        return self._review_status
+
+    # B4: Signal Handler - Write Contract
+    @workflow.signal
+    def manual_approval_signal(self):
+        workflow.logger.info("Signal received: Manual approval granted. Resuming workflow.")
+        self._approved = True
 
     @workflow.run
-    async def run(self, supplier_id: str, supplier_data: dict) -> str:
+    async def run(self, supplier_id: str, supplier_data: Dict[str, Any]) -> str:
         """
         Execute the supplier onboarding workflow
 
         Args:
             supplier_id: Unique identifier for the supplier
-            supplier_name: Name of the supplier
+            supplier_data: Dictionary containing supplier data (including 'name', 'credit_check', etc.)
 
         Returns:
             str: Onboarding result message with status and AI review flag
         """
+        supplier_name = supplier_data.get("name", "Unknown Supplier") 
         workflow.logger.info(f"Starting onboarding for supplier: {supplier_name} (ID: {supplier_id})")
 
         result = {
@@ -46,8 +65,8 @@ class SupplierOnboardingWorkflow:
             # Step 1: Validate supplier documents
             workflow.logger.info("Step 1: Validating supplier documents")
             doc_validation = await workflow.execute_activity(
-                validate_supplier_documents,
-                supplier_id,
+                validate_supplier_documents, 
+                args=[supplier_id],
                 start_to_close_timeout=timedelta(minutes=5),
             )
             result["steps"]["document_validation"] = doc_validation
@@ -55,8 +74,8 @@ class SupplierOnboardingWorkflow:
             # Step 2: Verify business registration
             workflow.logger.info("Step 2: Verifying business registration")
             registration_check = await workflow.execute_activity(
-                verify_business_registration,
-                supplier_id,
+                verify_business_registration, 
+                args=[supplier_id],
                 start_to_close_timeout=timedelta(minutes=10),
             )
             result["steps"]["registration_verification"] = registration_check
@@ -64,33 +83,43 @@ class SupplierOnboardingWorkflow:
             # Step 3: Perform credit check
             workflow.logger.info("Step 3: Performing credit check")
             credit_check = await workflow.execute_activity(
-                perform_credit_check,
-                supplier_id,
+                perform_credit_check, 
+                args=[supplier_id],
                 start_to_close_timeout=timedelta(minutes=15),
             )
             result["steps"]["credit_check"] = credit_check
 
-            # Step 4: AI Review and Score
+            # Step 4: AI Review and Score (B3)
             workflow.logger.info("Step 4: Running AI review and risk assessment")
-            supplier_data = {
+            ai_input_data = {
                 "supplier_name": supplier_name,
                 "credit_score": credit_check.get("credit_score", 700),
-                "years_in_business": 5,  # Could be extracted from registration data
-                "annual_revenue": 1000000  # Could be extracted from submitted documents
+                "years_in_business": supplier_data.get("years_in_business", 0), 
+                "annual_revenue": supplier_data.get("annual_revenue", 0) 
             }
+
+            # ✅ FIXED: wrap args in args=[...]
             review_result = await workflow.execute_activity(
                 ai_review_and_score,
-                args=[supplier_id, supplier_data],
+                args=[supplier_id, ai_input_data],
                 start_to_close_timeout=timedelta(seconds=10),
             )
-            result["steps"]["ai_review"] = review_result
-            workflow.logger.info(f"AI Review Flagged: {review_result['is_flagged']}")
 
-            # Step 5: Setup supplier account
+            result["steps"]["ai_review"] = review_result
+            self._review_status = review_result
+            workflow.logger.info(f"AI Review Flagged: {review_result.get('is_flagged')}")
+
+            # --- CONDITIONAL PAUSE FOR HUMAN-IN-LOOP ---
+            if review_result.get("is_flagged", False):
+                workflow.logger.warn("SUPPLIER FLAGGED FOR REVIEW. Pausing workflow for manual approval.")
+                await workflow.wait_condition(lambda: self._approved)
+                workflow.logger.info("Manual approval received. Resuming process.")
+
+            # Step 5: Setup supplier account 
             workflow.logger.info("Step 5: Setting up supplier account")
             account_setup = await workflow.execute_activity(
                 setup_supplier_account,
-                supplier_id,
+                args=[supplier_id],
                 start_to_close_timeout=timedelta(minutes=5),
             )
             result["steps"]["account_setup"] = account_setup
@@ -104,16 +133,20 @@ class SupplierOnboardingWorkflow:
             )
             result["steps"]["welcome_email"] = email_sent
 
+            # B5 placeholder (future compliance log)
+            
             result["status"] = "completed"
-            workflow.logger.info(f"Onboarding completed for supplier: {supplier_name}")
+            
+            # Return string result
+            flagged_status = "FLAGGED AND MANUALLY APPROVED" if self._approved else "APPROVED (Low Risk)"
+            if review_result.get("is_flagged", False) and not self._approved:
+                flagged_status = "FLAGGED (Awaiting Manual Review)"
 
-            # Return string result incorporating is_flagged status
-            flagged_status = "FLAGGED FOR REVIEW" if review_result["is_flagged"] else "APPROVED"
             return (
                 f"Onboarding completed for {supplier_name} (ID: {supplier_id}). "
                 f"Status: {flagged_status}. "
-                f"AI Risk Score: {review_result['score']}. "
-                f"Risk Level: {review_result['risk_level'].upper()}."
+                f"AI Risk Score: {review_result.get('score', 'N/A')}. "
+                f"Risk Level: {review_result.get('risk_level', 'N/A').upper()}."
             )
 
         except Exception as e:
