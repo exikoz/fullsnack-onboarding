@@ -210,3 +210,29 @@ async def ai_review_and_score(supplier_id: str, supplier_data: dict) -> dict:
             "market_risk_indicators"
         ]
     }
+
+
+@activity.defn
+async def log_compliance_complete(supplier_id: str, supplier_name: str, final_status: str) -> str:
+    """
+    Log final compliance status to external system (placeholder implementation)
+
+    Args:
+        supplier_id: Unique identifier for the supplier
+        supplier_name: Name of the supplier
+        final_status: Final compliance status
+
+    Returns:
+        str: Success message
+    """
+    activity.logger.info(
+        f"Compliance completed for supplier: {supplier_name} (ID: {supplier_id}) - Final Status: {final_status}"
+    )
+
+    # TODO: Implement actual external logging
+    # - Send to compliance database
+    # - Update audit trail
+    # - Notify compliance team
+    # - Archive compliance documents
+
+    return "Compliance logged to external system."

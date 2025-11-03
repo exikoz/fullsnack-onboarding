@@ -12,8 +12,8 @@ with workflow.unsafe.imports_passed_through():
         perform_credit_check,
         setup_supplier_account,
         send_welcome_email,
-        ai_review_and_score
-        # B5 activity will be added here next
+        ai_review_and_score,
+        log_compliance_complete
     )
 
 
@@ -133,14 +133,21 @@ class SupplierOnboardingWorkflow:
             )
             result["steps"]["welcome_email"] = email_sent
 
-            # B5 placeholder (future compliance log)
-            
-            result["status"] = "completed"
-            
-            # Return string result
+            # Determine final status for compliance logging
             flagged_status = "FLAGGED AND MANUALLY APPROVED" if self._approved else "APPROVED (Low Risk)"
             if review_result.get("is_flagged", False) and not self._approved:
                 flagged_status = "FLAGGED (Awaiting Manual Review)"
+
+            # Step 7: Log compliance completion
+            workflow.logger.info("Step 7: Logging compliance completion")
+            compliance_log = await workflow.execute_activity(
+                log_compliance_complete,
+                args=[supplier_id, supplier_name, flagged_status],
+                start_to_close_timeout=timedelta(seconds=5),
+            )
+            result["steps"]["compliance_log"] = compliance_log
+
+            result["status"] = "completed"
 
             return (
                 f"Onboarding completed for {supplier_name} (ID: {supplier_id}). "
