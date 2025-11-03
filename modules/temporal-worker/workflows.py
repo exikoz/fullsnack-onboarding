@@ -10,7 +10,8 @@ with workflow.unsafe.imports_passed_through():
         verify_business_registration,
         perform_credit_check,
         setup_supplier_account,
-        send_welcome_email
+        send_welcome_email,
+        ai_review_and_score
     )
 
 
@@ -21,7 +22,7 @@ class SupplierOnboardingWorkflow:
     """
 
     @workflow.run
-    async def run(self, supplier_id: str, supplier_name: str) -> dict:
+    async def run(self, supplier_id: str, supplier_data: dict) -> str:
         """
         Execute the supplier onboarding workflow
 
@@ -30,7 +31,7 @@ class SupplierOnboardingWorkflow:
             supplier_name: Name of the supplier
 
         Returns:
-            dict: Onboarding result with status and details
+            str: Onboarding result message with status and AI review flag
         """
         workflow.logger.info(f"Starting onboarding for supplier: {supplier_name} (ID: {supplier_id})")
 
@@ -69,8 +70,24 @@ class SupplierOnboardingWorkflow:
             )
             result["steps"]["credit_check"] = credit_check
 
-            # Step 4: Setup supplier account
-            workflow.logger.info("Step 4: Setting up supplier account")
+            # Step 4: AI Review and Score
+            workflow.logger.info("Step 4: Running AI review and risk assessment")
+            supplier_data = {
+                "supplier_name": supplier_name,
+                "credit_score": credit_check.get("credit_score", 700),
+                "years_in_business": 5,  # Could be extracted from registration data
+                "annual_revenue": 1000000  # Could be extracted from submitted documents
+            }
+            review_result = await workflow.execute_activity(
+                ai_review_and_score,
+                args=[supplier_id, supplier_data],
+                start_to_close_timeout=timedelta(seconds=10),
+            )
+            result["steps"]["ai_review"] = review_result
+            workflow.logger.info(f"AI Review Flagged: {review_result['is_flagged']}")
+
+            # Step 5: Setup supplier account
+            workflow.logger.info("Step 5: Setting up supplier account")
             account_setup = await workflow.execute_activity(
                 setup_supplier_account,
                 supplier_id,
@@ -78,8 +95,8 @@ class SupplierOnboardingWorkflow:
             )
             result["steps"]["account_setup"] = account_setup
 
-            # Step 5: Send welcome email
-            workflow.logger.info("Step 5: Sending welcome email")
+            # Step 6: Send welcome email
+            workflow.logger.info("Step 6: Sending welcome email")
             email_sent = await workflow.execute_activity(
                 send_welcome_email,
                 args=[supplier_id, supplier_name],
@@ -90,9 +107,15 @@ class SupplierOnboardingWorkflow:
             result["status"] = "completed"
             workflow.logger.info(f"Onboarding completed for supplier: {supplier_name}")
 
+            # Return string result incorporating is_flagged status
+            flagged_status = "FLAGGED FOR REVIEW" if review_result["is_flagged"] else "APPROVED"
+            return (
+                f"Onboarding completed for {supplier_name} (ID: {supplier_id}). "
+                f"Status: {flagged_status}. "
+                f"AI Risk Score: {review_result['score']}. "
+                f"Risk Level: {review_result['risk_level'].upper()}."
+            )
+
         except Exception as e:
             workflow.logger.error(f"Onboarding failed for supplier {supplier_name}: {str(e)}")
-            result["status"] = "failed"
-            result["error"] = str(e)
-
-        return result
+            return f"Onboarding failed for {supplier_name} (ID: {supplier_id}): {str(e)}"
