@@ -1,6 +1,6 @@
 """
 Temporal Worker for Supplier Onboarding
-Connects to Temporal server at temporal:7233 and listens on compliance-tq task queue
+Connects to Temporal server at localhost:7233on compliance-tq task queue
 """
 import asyncio
 import logging
@@ -26,7 +26,7 @@ async def main():
     Initialize and run the Temporal worker
     """
     # Connect to Temporal server
-    temporal_host = "temporal:7233"
+    temporal_host = "localhost:7233"
     task_queue = "compliance-tq"
 
     logger.info(f"Connecting to Temporal server at {temporal_host}")
