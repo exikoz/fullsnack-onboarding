@@ -2,9 +2,11 @@ include:
   - repo: gh:bluetext-io/bluetext
   - modules/temporal
   - modules/postgres
+  - modules/temporal-worker
 tools:
   default:
     run:
       - tool: "temporal"
       - tool: "temporal-ui"
       - tool: "postgres"
+      - tool: "temporal-worker"
