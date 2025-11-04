@@ -1,20 +1,20 @@
 """
 Temporal Worker for Supplier Onboarding
-Connects to Temporal server at localhost:7233on compliance-tq task queue
+Connects to Temporal server at localhost:7233 on compliance-tq task queue
 """
 import asyncio
 import logging
+import os
 from temporalio.client import Client
 from temporalio.worker import Worker
 
 from workflows import SupplierOnboardingWorkflow
+
+# --- UPDATED IMPORTS FOR SIMPLIFIED TEXT-ONLY FLOW ---
+# We only need the core AI Activity and the Final Log Activity
 from activities import (
-    validate_supplier_documents,
-    verify_business_registration,
-    perform_credit_check,
-    setup_supplier_account,
-    send_welcome_email,
-    ai_review_and_score,
+    ai_review_compliance_text,
+    log_compliance_complete,
 )
 
 # Configure logging
@@ -27,7 +27,9 @@ async def main():
     Initialize and run the Temporal worker
     """
     # Connect to Temporal server
-    temporal_host = "localhost:7233"
+    # Default to localhost for local development, or use TEMPORAL_HOST env var
+    default_host = os.getenv("TEMPORAL_HOST", "localhost")
+    temporal_host = default_host + ":" + str(os.getenv("TEMPORAL_PORT", "7233"))
     task_queue = "compliance-tq"
 
     logger.info(f"Connecting to Temporal server at {temporal_host}")
@@ -42,18 +44,17 @@ async def main():
             client,
             task_queue=task_queue,
             workflows=[SupplierOnboardingWorkflow],
+            # --- UPDATED ACTIVITIES LIST ---
+            # This list must contain the activities used in SupplierOnboardingWorkflow
             activities=[
-                validate_supplier_documents,
-                verify_business_registration,
-                perform_credit_check,
-                setup_supplier_account,
-                send_welcome_email,
-                ai_review_and_score,
+                ai_review_compliance_text, # The core AI logic
+                log_compliance_complete,   # The final logging step
             ],
         )
 
         logger.info(f"Worker started and listening on task queue: {task_queue}")
         logger.info("Worker is ready to process supplier onboarding workflows")
+        
 
         # Run the worker
         await worker.run()

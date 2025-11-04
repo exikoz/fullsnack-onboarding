@@ -46,8 +46,11 @@ tools:
             - { name: TEMPORAL_PORT, value: 7233 }
             - { name: TEMPORAL_NAMESPACE, value: default }
             - { name: TEMPORAL_TASK_QUEUE, value: main-task-queue }
+
+            - { name: GEMINI_API_KEY, value-from: { type: file, path: .env, key: GEMINI_API_KEY } }
           mounts:
             - { path: /root/.cache/, source: { type: volume, scope: project, id: temporal-worker-dependency-cache } }
+            - { path: /app/.venv, source: { type: volume, scope: project, id: temporal-worker-venv } }
             - { path: /lib/py, source: { type: repo, path: /lib/py, repo: "#pt-clj pt/module-project-ref" } }
   temporal-worker-add:
     info: Adds one or more packages to the pyproject.toml file.
