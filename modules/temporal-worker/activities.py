@@ -1,6 +1,7 @@
 """
 Supplier Onboarding Activity Functions
 """
+import random
 from temporalio import activity
 
 
@@ -132,4 +133,80 @@ async def send_welcome_email(supplier_id: str, supplier_name: str) -> dict:
         "status": "sent",
         "message": f"Welcome email sent to {supplier_name}",
         "email_id": f"EMAIL-{supplier_id}-WELCOME"
+    }
+
+
+@activity.defn
+async def ai_review_and_score(supplier_id: str, supplier_data: dict) -> dict:
+    """
+    Simulated AI analysis for supplier risk assessment
+
+    Args:
+        supplier_id: Unique identifier for the supplier
+        supplier_data: Supplier information to analyze
+
+    Returns:
+        dict: Analysis result with score and is_flagged
+    """
+    activity.logger.info(f"Running AI analysis for supplier: {supplier_id}")
+
+    # Simulate AI processing time
+    import asyncio
+    await asyncio.sleep(0.5)
+
+    # Simulated AI analysis logic
+    # In a real implementation, this would call an ML model or external AI service
+
+    # Extract data for scoring (with defaults)
+    credit_score = supplier_data.get("credit_score", 700)
+    years_in_business = supplier_data.get("years_in_business", 5)
+    annual_revenue = supplier_data.get("annual_revenue", 1000000)
+
+    # Calculate risk score (0-100, higher is better)
+    base_score = 50
+
+    # Credit score contribution (0-30 points)
+    credit_contribution = min(30, (credit_score - 300) / 20)
+
+    # Business longevity contribution (0-20 points)
+    longevity_contribution = min(20, years_in_business * 2)
+
+    # Revenue contribution (0-20 points)
+    revenue_contribution = min(20, annual_revenue / 250000)
+
+    # Random variance to simulate AI model uncertainty (-10 to +10)
+    variance = random.uniform(-10, 10)
+
+    # Calculate final score
+    risk_score = max(0, min(100, base_score + credit_contribution + longevity_contribution + revenue_contribution + variance))
+
+    # Determine if supplier should be flagged
+    # Flag if score is below 60 or if random high-risk indicators are detected
+    is_flagged = risk_score < 60 or random.random() < 0.15
+
+    # Determine risk level
+    if risk_score >= 80:
+        risk_level = "low"
+    elif risk_score >= 60:
+        risk_level = "medium"
+    else:
+        risk_level = "high"
+
+    activity.logger.info(
+        f"AI analysis complete for {supplier_id}: "
+        f"score={risk_score:.2f}, flagged={is_flagged}, risk={risk_level}"
+    )
+
+    return {
+        "score": round(risk_score, 2),
+        "is_flagged": is_flagged,
+        "risk_level": risk_level,
+        "confidence": round(random.uniform(0.75, 0.95), 2),
+        "analysis_timestamp": activity.info().current_attempt_scheduled_time.isoformat(),
+        "factors_analyzed": [
+            "credit_score",
+            "business_longevity",
+            "revenue_analysis",
+            "market_risk_indicators"
+        ]
     }
