@@ -32,7 +32,10 @@ class SupplierOnboardingWorkflow:
 
     @workflow.query
     def get_review_status(self) -> Dict[str, Any]:
-        return self._review_status
+        return {
+            "supplier_id": self._supplier_id,
+            **self._review_status
+        }
 
     # --- Workflow Execution Logic ---
 
