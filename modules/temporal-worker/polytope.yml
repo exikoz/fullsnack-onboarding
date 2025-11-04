@@ -38,16 +38,18 @@ tools:
             - { name: HTTP_EXPOSE_ERRORS, value: pt.param dev-mode }
             - { name: HTTP_AUTORELOAD, value: pt.param dev-mode }
             - { name: HTTP_PORT, value: pt.param port }
-            - { name: LOG_LEVEL, value: INFO }
+            - { name: LOG_LEVEL, value: "INFO" }
 
-            - { name: POSTGRES_HOST, value: postgres }
+            - { name: POSTGRES_HOST, value: "postgres" }
 
-            - { name: TEMPORAL_HOST, value: temporal }
-            - { name: TEMPORAL_PORT, value: 7233 }
-            - { name: TEMPORAL_NAMESPACE, value: default }
-            - { name: TEMPORAL_TASK_QUEUE, value: main-task-queue }
+            - { name: TEMPORAL_HOST, value: "temporal" }
+            - { name: TEMPORAL_PORT, value: "7233" }
+            - { name: TEMPORAL_NAMESPACE, value: "default" }
+            # - { name: TEMPORAL_TASK_QUEUE, value: main-task-queue }
+            - { name: TEMPORAL_TASK_QUEUE, value: "compliance-tq" } # FIX: Updated task queue to match your Python code!
 
-            - { name: GEMINI_API_KEY, value-from: { type: file, path: .env, key: GEMINI_API_KEY } }
+            # Note: GEMINI_API_KEY is read from .env file by the Python application (via python-dotenv)
+            # The .env file is available in the container via the 'code' mount above
           mounts:
             - { path: /root/.cache/, source: { type: volume, scope: project, id: temporal-worker-dependency-cache } }
             - { path: /app/.venv, source: { type: volume, scope: project, id: temporal-worker-venv } }
