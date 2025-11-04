@@ -1,32 +1,35 @@
 """
 Test client to start a SupplierOnboardingWorkflow instance and test HIL (Human-In-Loop) contracts
+This client now sends a simple text string as input, matching the streamlined workflow.
 """
 import asyncio
+import os
 from temporalio.client import Client
 from workflows import SupplierOnboardingWorkflow
 
+# Connect to Temporal server (defaults to localhost for local dev)
+TEMPORAL_HOST = os.getenv("TEMPORAL_HOST", "localhost") + ":" + os.getenv("TEMPORAL_PORT", "7233")
 TASK_QUEUE = "compliance-tq"
 
 
 async def run_flagged_test():
-    """Starts a workflow with data expected to trigger the AI flag and HIL pause."""
-    client = await Client.connect("localhost:7233")
+    """Starts a workflow with text expected to trigger the AI flag and HIL pause."""
+    client = await Client.connect(TEMPORAL_HOST)
 
-    # 1. Define Test Data (Designed to FAIL/FLAG the AI review)
+    # 1. Define Test Data (RAW TEXT designed to FAIL/FLAG the AI review)
     test_id = "FLAGGED-SUP-002"
-    supplier_data_flagged = {
-        "name": "High Risk Inc.",
-        "credit_check": {"score": 450, "status": "Bad"},  # Low score to trigger flag
-        "years_in_business": 1,
-        "annual_revenue": 50000
-    }
+    # The raw text input that the AI Activity will analyze
+    compliance_text_flagged = (
+        "This supplier's credit report shows a score of 450, and their business "
+        "practices include using short-term contract workers with unfair labor wages."
+    )
 
     print(f"\n--- 🚩 STARTING FLAGGED WORKFLOW: {test_id} ---")
 
-    # 2. Start the Workflow
+    # 2. Start the Workflow (Passing ID and RAW TEXT)
     handle = await client.start_workflow(
         SupplierOnboardingWorkflow.run,
-        args=[test_id, supplier_data_flagged],
+        args=[test_id, compliance_text_flagged],  # <-- Passing the string here
         id=f"onboarding-{test_id}-{asyncio.current_task().get_name()}",
         task_queue=TASK_QUEUE,
     )
@@ -54,24 +57,23 @@ async def run_flagged_test():
 
 
 async def run_approved_test():
-    """Starts a workflow with data expected to run straight through (no pause)."""
-    client = await Client.connect("localhost:7233")
+    """Starts a workflow with text expected to run straight through (no pause)."""
+    client = await Client.connect(TEMPORAL_HOST)
 
-    # 1. Define Test Data (Designed to SUCCEED/NOT FLAG)
+    # 1. Define Test Data (RAW TEXT designed to SUCCEED/NOT FLAG)
     test_id = "APPROVED-SUP-003"
-    supplier_data_approved = {
-        "name": "Low Risk Co.",
-        "credit_check": {"score": 850, "status": "Excellent"},  # High score for approval
-        "years_in_business": 10,
-        "annual_revenue": 5000000
-    }
+    # The raw text input that the AI Activity will analyze
+    compliance_text_approved = (
+        "Low Risk Co. maintains an excellent credit score of 850 and is a certified "
+        "ethical employer with a long track record of using sustainable and fair labor practices."
+    )
 
     print(f"\n--- 🟢 STARTING APPROVED WORKFLOW: {test_id} ---")
 
-    # 2. Execute and wait for completion
+    # 2. Execute and wait for completion (Passing ID and RAW TEXT)
     result = await client.execute_workflow(
         SupplierOnboardingWorkflow.run,
-        args=[test_id, supplier_data_approved],
+        args=[test_id, compliance_text_approved], # <-- Passing the string here
         id=f"onboarding-{test_id}-{asyncio.current_task().get_name()}",
         task_queue=TASK_QUEUE,
     )

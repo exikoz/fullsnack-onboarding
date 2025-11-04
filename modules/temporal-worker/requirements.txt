@@ -1,1 +1,2 @@
 temporalio
+google-genai

@@ -2,7 +2,8 @@
 
 . "$(dirname "$0")/init"
 
-CMD="uv run --active app"
+# Use standard uv run - .venv is now on a separate volume
+CMD="uv run worker.py"
 
 if [ -f /etc/os-release ]; then
   DISTRO=$(cat /etc/os-release | grep '^NAME' | sed 's/.*"\([^ "]*\)[ "].*/\1/')
@@ -47,7 +48,7 @@ if [ -f /etc/os-release ]; then
     # --- END FIX ---
   fi
 
-  exec watchexec --watch pyproject.toml --restart --shell=none -- $CMD
+  exec watchexec --watch pyproject.toml --watch . --ignore '__pycache__' --ignore '*.pyc' --restart --shell=none -- $CMD
 else
   exec $CMD
 fi
