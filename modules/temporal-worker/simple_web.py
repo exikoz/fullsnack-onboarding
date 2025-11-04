@@ -284,7 +284,7 @@ class ComplianceHandler(BaseHTTPRequestHandler):
                 action_html = "<p>✅ No issues detected. Workflow completing automatically...</p>"
 
             return RESULT_TEMPLATE.format(
-                supplier_id=result.get("supplier_id", "N/A"),
+                supplier_id=review.get("supplier_id", "N/A"),
                 workflow_id=workflow_id,
                 score=review.get("score", "N/A"),
                 score_class="flagged" if flagged else "approved",
